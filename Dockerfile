@@ -22,16 +22,14 @@ RUN go-mod-replacer -local ./go-mod-overrides
 
 RUN GIT_COMMIT=$(git rev-parse --short HEAD) \
     GOARCH=${TARGETARCH} \
-    GO_LDFLAGS="-linkmode=external \
+    GOFIPS140=v1.26.0 \
+    GO_LDFLAGS="-s \
     -X ${PKG}/pkg/version.GitCommit=${GIT_COMMIT} \
     -X ${PKG}/pkg/version.Version=${TAG} \
-    " go-build-static.sh -gcflags=-trimpath=${GOPATH}/src -o pod_nanny ./nanny/main/
+    " go-build-static.sh -gcflags=-trimpath=${GOPATH}/src -o /usr/local/bin/pod_nanny ./nanny/main/
 
-RUN go-assert-static.sh pod_nanny
-RUN if [ "${TARGETARCH}" = "amd64" ]; then \
-        go-assert-boring.sh pod_nanny; \
-    fi
-RUN install -s pod_nanny /usr/local/bin
+RUN go-assert-static.sh /usr/local/bin/pod_nanny
+RUN go-assert-fips.sh /usr/local/bin/pod_nanny
 
 FROM scratch
 COPY --from=builder /usr/local/bin/pod_nanny /pod_nanny
